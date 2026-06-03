@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🍅 Pomodoro Timer</title>
+<style>
+  :root {
+    --bg: #1a1a2e;
+    --surface: #16213e;
+    --work: #e74c3c;
+    --work-glow: rgba(231, 76, 60, 0.3);
+    --break: #2ecc71;
+    --break-glow: rgba(46, 204, 113, 0.3);
+    --text: #eee;
+    --text-secondary: #999;
+    --ring-bg: #2a2a4a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .container {
+    text-align: center;
+    padding: 40px 30px;
+    max-width: 420px;
+    width: 100%;
+  }
+
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    margin-bottom: 30px;
+    letter-spacing: 2px;
+  }
+  h1 span { color: var(--work); }
+
+  /* ---- 模式切换标签 ---- */
+  .mode-tabs {
+    display: flex;
+    gap: 6px;
+    background: var(--surface);
+    border-radius: 30px;
+    padding: 4px;
+    margin-bottom: 30px;
+  }
+  .mode-tab {
+    flex: 1;
+    padding: 10px 0;
+    border: none;
+    border-radius: 28px;
+    font-size: 0.9rem;
+    cursor: pointer;
+    background: transparent;
+    color: var(--text-secondary);
+    transition: all 0.3s;
+    font-family: inherit;
+  }
+  .mode-tab.active {
+    background: var(--work);
+    color: #fff;
+    box-shadow: 0 4px 15px var(--work-glow);
+  }
+  .mode-tab.break-active {
+    background: var(--break);
+    color: #fff;
+    box-shadow: 0 4px 15px var(--break-glow);
+  }
+
+  /* ---- 计时器环 ---- */
+  .timer-wrapper {
+    position: relative;
+    width: 280px;
+    height: 280px;
+    margin: 0 auto 30px;
+  }
+
+  .ring-svg {
+    transform: rotate(-90deg);
+    width: 100%;
+    height: 100%;
+  }
+
+  .ring-bg {
+    fill: none;
+    stroke: var(--ring-bg);
+    stroke-width: 8;
+  }
+
+  .ring-progress {
+    fill: none;
+    stroke: var(--work);
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.3s linear, stroke 0.5s;
+  }
+  .ring-progress.break { stroke: var(--break); }
+
+  .time-display {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+  }
+  .time-text {
+    font-size: 4.2rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-family: 'SF Mono', 'Cascadia Code', 'Consolas', 'Menlo', monospace;
+    letter-spacing: 4px;
+    line-height: 1;
+  }
+  .time-label {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+    margin-top: 4px;
+    letter-spacing: 1px;
+  }
+
+  /* ---- 按钮 ---- */
+  .controls {
+    display: flex;
+    gap: 14px;
+    justify-content: center;
+    margin-bottom: 24px;
+  }
+
+  .btn {
+    padding: 12px 32px;
+    border: none;
+    border-radius: 30px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.25s;
+    font-family: inherit;
+    letter-spacing: 1px;
+  }
+  .btn:active { transform: scale(0.96); }
+
+  .btn-start {
+    background: var(--work);
+    color: #fff;
+    box-shadow: 0 6px 20px var(--work-glow);
+    min-width: 120px;
+  }
+  .btn-start:hover { box-shadow: 0 8px 28px var(--work-glow); transform: translateY(-1px); }
+  .btn-start.pause {
+    background: #f39c12;
+    box-shadow: 0 6px 20px rgba(243, 156, 18, 0.35);
+  }
+
+  .btn-reset {
+    background: transparent;
+    color: var(--text-secondary);
+    border: 2px solid #444;
+  }
+  .btn-reset:hover { border-color: var(--text-secondary); color: var(--text); }
+
+  /* ---- 番茄计数 ---- */
+  .counter {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .tomato-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #444;
+    transition: all 0.3s;
+  }
+  .tomato-dot.done {
+    background: var(--work);
+    box-shadow: 0 0 8px var(--work-glow);
+  }
+
+  .session-count {
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 8px;
+  }
+
+  /* ---- 通知权限提示 ---- */
+  .notify-hint {
+    font-size: 0.75rem;
+    color: #555;
+    margin-top: 16px;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .notify-hint:hover { color: var(--text-secondary); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.6; }
+  }
+  .running .time-text { animation: pulse 2s infinite; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🍅 <span>Pomodoro</span> Timer</h1>
+
+  <!-- 模式切换 -->
+  <div class="mode-tabs" id="modeTabs">
+    <button class="mode-tab active" data-mode="work">🔴 工作</button>
+    <button class="mode-tab" data-mode="break">🟢 休息</button>
+  </div>
+
+  <!-- 计时器环 -->
+  <div class="timer-wrapper">
+    <svg class="ring-svg" viewBox="0 0 280 280">
+      <circle class="ring-bg" cx="140" cy="140" r="130"/>
+      <circle class="ring-progress" id="ringProgress" cx="140" cy="140" r="130"
+              stroke-dasharray="816.8" stroke-dashoffset="0"/>
+    </svg>
+    <div class="time-display">
+      <div class="time-text" id="timeText">25:00</div>
+      <div class="time-label" id="timeLabel">准备工作</div>
+    </div>
+  </div>
+
+  <!-- 按钮 -->
+  <div class="controls">
+    <button class="btn btn-start" id="btnStart" onclick="toggleTimer()">▶ 开始</button>
+    <button class="btn btn-reset" id="btnReset" onclick="resetTimer()">↺ 重置</button>
+  </div>
+
+  <!-- 番茄计数 -->
+  <div class="counter" id="tomatoDots"></div>
+  <div class="session-count" id="sessionCount"></div>
+
+  <div class="notify-hint" id="notifyHint" onclick="requestNotification()">
+    🔔 点击开启桌面通知
+  </div>
+</div>
+
+<script>
+  // ========== 配置 ==========
+  const WORK_MINUTES = 25;
+  const BREAK_MINUTES = 5;
+  const TOTAL_MINUTES = WORK_MINUTES + BREAK_MINUTES;
+  const CIRCUMFERENCE = 2 * Math.PI * 130; // ≈ 816.8
+
+  // ========== 状态 ==========
+  let mode = 'work';           // 'work' | 'break'
+  let totalSeconds = WORK_MINUTES * 60;
+  let remainingSeconds = totalSeconds;
+  let timerId = null;
+  let completedPomodoros = 0;
+  let notificationsEnabled = false;
+
+  // ========== DOM 引用 ==========
+  const btnStart = document.getElementById('btnStart');
+  const btnReset = document.getElementById('btnReset');
+  const timeText = document.getElementById('timeText');
+  const timeLabel = document.getElementById('timeLabel');
+  const ringProgress = document.getElementById('ringProgress');
+  const modeTabs = document.getElementById('modeTabs');
+  const tomatoDots = document.getElementById('tomatoDots');
+  const sessionCount = document.getElementById('sessionCount');
+  const notifyHint = document.getElementById('notifyHint');
+  const container = document.querySelector('.container');
+
+  // ========== 初始化 ==========
+  ringProgress.style.strokeDasharray = CIRCUMFERENCE;
+  ringProgress.style.strokeDashoffset = '0';
+  updateTomatoDisplay();
+  renderTomatoDots();
+
+  // ========== 模式切换 ==========
+  modeTabs.addEventListener('click', (e) => {
+    const tab = e.target.closest('.mode-tab');
+    if (!tab || timerId) return; // 计时中不允许切换
+    const newMode = tab.dataset.mode;
+    if (newMode === mode) return;
+    mode = newMode;
+    switchModeUI();
+    resetTimer();
+  });
+
+  function switchModeUI() {
+    totalSeconds = (mode === 'work' ? WORK_MINUTES : BREAK_MINUTES) * 60;
+    remainingSeconds = totalSeconds;
+
+    // 更新标签样式
+    modeTabs.querySelectorAll('.mode-tab').forEach(t => {
+      t.classList.remove('active', 'break-active');
+      if (t.dataset.mode === mode) {
+        t.classList.add(mode === 'break' ? 'break-active' : 'active');
+      }
+    });
+
+    // 更新环形颜色
+    ringProgress.classList.toggle('break', mode === 'break');
+
+    // 更新标签文字
+    timeLabel.textContent = mode === 'work' ? '准备工作' : '休息一下';
+
+    updateDisplay();
+  }
+
+  // ========== 计时器控制 ==========
+  function toggleTimer() {
+    if (timerId) {
+      pauseTimer();
+    } else {
+      startTimer();
+    }
+  }
+
+  function startTimer() {
+    timerId = setInterval(tick, 1000);
+    btnStart.textContent = '⏸ 暂停';
+    btnStart.classList.add('pause');
+    container.classList.add('running');
+    timeLabel.textContent = mode === 'work' ? '专注中...' : '休息中...';
+
+    // 首次启动时请求通知权限
+    if (!notificationsEnabled && Notification.permission === 'default') {
+      requestNotification();
+    }
+  }
+
+  function pauseTimer() {
+    clearInterval(timerId);
+    timerId = null;
+    btnStart.textContent = '▶ 继续';
+    btnStart.classList.remove('pause');
+    container.classList.remove('running');
+    timeLabel.textContent = mode === 'work' ? '已暂停' : '已暂停';
+  }
+
+  function resetTimer() {
+    clearInterval(timerId);
+    timerId = null;
+    remainingSeconds = totalSeconds;
+    btnStart.textContent = '▶ 开始';
+    btnStart.classList.remove('pause');
+    container.classList.remove('running');
+    timeLabel.textContent = mode === 'work' ? '准备工作' : '休息一下';
+    updateDisplay();
+  }
+
+  function tick() {
+    remainingSeconds--;
+    if (remainingSeconds <= 0) {
+      finishSession();
+    }
+    updateDisplay();
+  }
+
+  function finishSession() {
+    clearInterval(timerId);
+    timerId = null;
+    container.classList.remove('running');
+
+    if (mode === 'work') {
+      // 工作完成 → 休息
+      completedPomodoros++;
+      updateTomatoDisplay();
+      renderTomatoDots();
+      playSound('work');
+      showNotification('✅ 番茄完成！', '25分钟专注结束，休息一下吧~');
+      mode = 'break';
+    } else {
+      // 休息完成 → 工作
+      playSound('break');
+      showNotification('☕ 休息结束！', '准备好开始新的番茄了吗？');
+      mode = 'work';
+    }
+
+    switchModeUI();
+    resetTimer();
+
+    // 自动开始下一轮
+    setTimeout(startTimer, 800);
+  }
+
+  // ========== 显示更新 ==========
+  function updateDisplay() {
+    const min = Math.floor(remainingSeconds / 60);
+    const sec = remainingSeconds % 60;
+    timeText.textContent = `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+
+    // 更新进度环
+    const progress = remainingSeconds / totalSeconds;
+    const offset = CIRCUMFERENCE * (1 - progress);
+    ringProgress.style.strokeDashoffset = offset;
+
+    // 更新页面标题
+    const icon = mode === 'work' ? '🍅' : '☕';
+    const state = timerId ? '' : '⏸ ';
+    document.title = `${state}${timeText.textContent} ${icon}`;
+
+    // 最后60秒变色提醒
+    if (remainingSeconds <= 60 && remainingSeconds > 0 && timerId) {
+      ringProgress.style.stroke = mode === 'work' ? '#e74c3c' : '#e67e22';
+    } else if (mode === 'break') {
+      ringProgress.style.stroke = '#2ecc71';
+    } else {
+      ringProgress.style.stroke = '#e74c3c';
+    }
+  }
+
+  function updateTomatoDisplay() {
+    sessionCount.textContent = `今日完成: ${completedPomodoros} 个番茄`;
+  }
+
+  // ========== 番茄圆点 ==========
+  function renderTomatoDots() {
+    const maxDots = 8;
+    let html = '';
+    for (let i = 0; i < maxDots; i++) {
+      const done = i < (completedPomodoros % maxDots);
+      html += `<div class="tomato-dot${done ? ' done' : ''}"></div>`;
+    }
+    tomatoDots.innerHTML = html;
+  }
+
+  // ========== 音效 (Web Audio API) ==========
+  function playSound(type) {
+    try {
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+      if (type === 'work') {
+        // 工作完成：欢快三连音
+        [523, 659, 784].forEach((freq, i) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.15);
+          gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.15 + 0.4);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + i * 0.15);
+          osc.stop(ctx.currentTime + i * 0.15 + 0.4);
+        });
+      } else {
+        // 休息结束：提示音
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = 880;
+        gain.gain.setValueAtTime(0.3, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.5);
+      }
+    } catch (e) {
+      // 静默处理
+    }
+  }
+
+  // ========== 桌面通知 ==========
+  function requestNotification() {
+    if (!('Notification' in window)) {
+      notifyHint.textContent = '⚠ 浏览器不支持桌面通知';
+      return;
+    }
+    Notification.requestPermission().then(perm => {
+      if (perm === 'granted') {
+        notificationsEnabled = true;
+        notifyHint.textContent = '✅ 桌面通知已开启';
+        notifyHint.style.color = '#2ecc71';
+        notifyHint.style.textDecoration = 'none';
+        notifyHint.style.cursor = 'default';
+        notifyHint.onclick = null;
+      } else {
+        notifyHint.textContent = '⚠ 通知权限被拒绝';
+        notifyHint.style.color = '#e74c3c';
+      }
+    });
+  }
+
+  function showNotification(title, body) {
+    if (!notificationsEnabled) return;
+    try {
+      new Notification(title, {
+        body,
+        icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🍅</text></svg>',
+        silent: false
+      });
+    } catch (e) {
+      // 静默处理
+    }
+  }
+
+  // 页面加载时检查通知权限状态
+  if ('Notification' in window && Notification.permission === 'granted') {
+    notificationsEnabled = true;
+    notifyHint.textContent = '✅ 桌面通知已开启';
+    notifyHint.style.color = '#2ecc71';
+    notifyHint.style.textDecoration = 'none';
+    notifyHint.style.cursor = 'default';
+    notifyHint.onclick = null;
+  }
+
+  // ========== 键盘快捷键 ==========
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      toggleTimer();
+    } else if (e.code === 'KeyR' && !e.ctrlKey && !e.metaKey) {
+      resetTimer();
+    }
+  });
+</script>
+
+</body>
+</html>
